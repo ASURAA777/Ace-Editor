@@ -1,20 +1,22 @@
 {
   "manifest_version": 2,
   "name": "Ace Editor",
-  "version": "1.4",
-  "description": "Ace Editor v1.4 — ACE editor injection with copy/edit helpers.",
+  "version": "2.3",
+  "description": "Ace Editor v1.5 \u2014 ACE editor injection with copy/edit helpers.",
   "default_locale": "en",
   "permissions": [
     "activeTab",
     "storage",
-    "tabs",
-    "clipboardRead"
+    "tabs"
   ],
   "browser_specific_settings": {
     "gecko": {
       "data_collection_permissions": {
-        "required": ["none"]
-      }
+        "required": [
+          "none"
+        ]
+      },
+      "id": "{ed4b9bac-2a05-45f7-b1cd-da43b9b517af}"
     }
   },
   "browser_action": {
@@ -37,6 +39,17 @@
       ],
       "js": [
         "content.js"
+      ],
+      "run_at": "document_start",
+      "all_frames": true
+    },
+    {
+      "matches": [
+        "*://skillrack.com/*",
+        "*://*.skillrack.com/*"
+      ],
+      "js": [
+        "pro.js"
       ],
       "run_at": "document_start",
       "all_frames": true

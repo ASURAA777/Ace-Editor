@@ -8,10 +8,11 @@ document.addEventListener('DOMContentLoaded', function() {
 
   function setStatus(t) { statusEl.textContent = t; }
 
-  chrome.storage.sync.get({ enableCopy: true, enableEdit: true, lastInput: "" }, function(items) {
-    copyToggle.checked = !!items.enableCopy;
-    editToggle.checked = !!items.enableEdit;
-    inputEl.value = items.lastInput || "";
+  chrome.storage.sync.get({ enableCopy: true, enableEdit: false, lastInput: "" }, function(items) {
+    var opts = (items && typeof items === "object") ? items : { enableCopy: true, enableEdit: false, lastInput: "" };
+    copyToggle.checked = !!opts.enableCopy;
+    editToggle.checked = !!opts.enableEdit;
+    inputEl.value = opts.lastInput || "";
     setStatus('Ready');
   });
 

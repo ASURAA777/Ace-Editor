@@ -1,7 +1,20 @@
 (function() {
-  // Run FIRST: patch addEventListener so page scripts cannot add copy/contextmenu blockers
+  // Run FIRST: register our copy/cut handlers with real addEventListener, then patch so page can't add blockers
   (function() {
     var orig = EventTarget.prototype.addEventListener;
+    function putSelectionInClipboard(e) {
+      try {
+        var sel = window.getSelection && window.getSelection();
+        var text = (sel && typeof sel.toString === "function") ? sel.toString() : "";
+        if (e.clipboardData) {
+          e.clipboardData.setData("text/plain", text);
+          e.preventDefault();
+          e.stopImmediatePropagation();
+        }
+      } catch (err) {}
+    }
+    document.addEventListener("copy", putSelectionInClipboard, true);
+    document.addEventListener("cut", putSelectionInClipboard, true);
     EventTarget.prototype.addEventListener = function(type, listener, opts) {
       var t = (type && type.toLowerCase ? type.toLowerCase() : type);
       if (t === "contextmenu" || t === "selectstart" || t === "copy" || t === "cut" || t === "paste") {
@@ -148,18 +161,17 @@
                "      if(!id){ id = 'skillrack_ace_' + Math.random().toString(36).slice(2); editorEl.id = id; }\n" +
                "      var editor = window.ace.edit(id);\n" +
                "      if(!editor){ throw new Error('ace.edit returned falsy'); }\n" +
-               "      // FIXED: Character-by-character insertion to preserve formatting and avoid line limits\n" +
+               "      // Use the proven injection logic to avoid line issues with long code\n" +
                "      editor.$blockScrolling = Infinity;\n" +
                "      var CODE = input;\n" +
+               "      var X = CODE.split(' ');\n" +
                "      editor.setValue('');\n" +
-               "      // Insert character by character to preserve all formatting, indentation, and strings\n" +
-               "      for(var i=0; i<CODE.length; i++){\n" +
-               "        editor.insert(CODE[i]);\n" +
+               "      for(var i=0;i<X.length;i++){\n" +
+               "        editor.insert(X[i] + ' ');\n" +
+               "        var row = editor.session.getLength() - 1;\n" +
+               "        var column = editor.session.getLine(row).length;\n" +
+               "        editor.gotoLine(row + 1, column);\n" +
                "      }\n" +
-               "      // Move cursor to end\n" +
-               "      var row = editor.session.getLength() - 1;\n" +
-               "      var column = editor.session.getLine(row).length;\n" +
-               "      editor.gotoLine(row + 1, column);\n" +
                "      window.postMessage({__skillrack_injection__:true, result: {status:'ok', message:'Inserted into ACE editor.'}}, '*');\n" +
                "    }catch(e){\n" +
                "      window.postMessage({__skillrack_injection__:true, result: {status:'error', message: String(e)}}, '*');\n" +
@@ -195,18 +207,19 @@
   function applyStoredSettings() {
     try {
       if (chrome && chrome.storage && chrome.storage.sync) {
-        chrome.storage.sync.get({ enableCopy: true, enableEdit: true }, function(items) {
-          // Default ON: only disable if user explicitly turned it off (strict false)
-          if (items.enableCopy === false) {
+        chrome.storage.sync.get({ enableCopy: true, enableEdit: false }, function(items) {
+          var opts = (items && typeof items === "object") ? items : { enableCopy: true, enableEdit: false };
+          // Default ON for copy only; edit is OFF by default
+          if (opts.enableCopy === false) {
             disableCopyWithForceCopy();
           } else {
             enableCopyWithForceCopy(false);
           }
-          if (document.body) setEditingEnabled(items.enableEdit !== false);
+          if (document.body) setEditingEnabled(opts.enableEdit === true);
         });
       } else {
         enableCopyWithForceCopy(false);
-        if (document.body) setEditingEnabled(true);
+        if (document.body) setEditingEnabled(false);
       }
     } catch (e) {}
   }
@@ -215,7 +228,8 @@
     document.addEventListener("DOMContentLoaded", applyStoredSettings);
     window.addEventListener("load", function() {
       chrome.storage.sync.get({ enableCopy: true }, function(items) {
-        if (items.enableCopy !== false) enableCopyWithForceCopy(false);
+        var opts = (items && typeof items === "object") ? items : { enableCopy: true };
+        if (opts.enableCopy !== false) enableCopyWithForceCopy(false);
       });
     });
   } else {
